@@ -4,21 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Khorshid is a Windows tray app showing the Persian (Solar Hijri) date, with a month calendar popup and an optional desktop widget. It is a single WinForms file (`Khorshid.cs`) compiled into a ~60 KB exe with no dependencies beyond .NET Framework 4.x. UI text is Persian and RTL.
+Khorshid is a Windows WinForms tray app showing the Persian (Solar Hijri) date, with a month calendar popup, an optional desktop widget, and optional Google Calendar access. It builds into a single executable targeting .NET Framework 4.7.2. UI text is Persian and RTL.
 
 ## Commands
 
 ```powershell
 .\build.ps1                      # compile Khorshid.exe (repo root)
+.\tests\run-calendar-tests.ps1   # calendar fixtures, loopback and WinForms checks
 .\tools\make-assets.ps1          # regenerate docs\*.png, assets\logo.png, assets\Khorshid.ico, packaging\Assets\*.png
 .\packaging\build-msix.ps1 -Sign # build dist\Khorshid_<ver>.msix, self-signed for local testing
 ```
 
-There is no test suite, linter or project file. Verify changes by building and running `Khorshid.exe`. Only one instance runs at a time (named mutex `Khorshid.SingleInstance`), so stop any running copy (`Get-Process Khorshid | Stop-Process`) before launching a rebuilt exe, or the new one exits immediately; the build also fails if the exe is locked.
+Verify changes by building and running `Khorshid.exe`. Only one instance runs at a time (named mutex `Khorshid.SingleInstance`). Exit any running copy before rebuilding and launching.
 
 ## Compiler constraint: C# 5 only
 
-Builds use the in-box `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, which supports **C# 5**. Do not use string interpolation (`$"..."`), `?.`, `nameof`, expression-bodied members (`=>`), auto-property initializers, `out var`, tuples, or other C# 6+ features. Only `System.Windows.Forms.dll` and `System.Drawing.dll` are referenced; adding any other assembly means editing both `build.ps1` and `tools/make-assets.ps1`. Source is compiled with `/codepage:65001`, so keep files UTF-8 (they contain Persian literals).
+Builds use the in-box `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, which supports **C# 5**. Keep assembly references in sync across `build.ps1`, `tools/make-assets.ps1`, and `tests/run-calendar-tests.ps1`. Keep source UTF-8 for Persian literals.
 
 ## Architecture (`Khorshid.cs`)
 
@@ -31,6 +32,8 @@ Builds use the in-box `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, w
 - `Theme`: light/dark palette read from the `AppsUseLightTheme` registry value; `Theme.ForceDark` overrides it for asset generation.
 - `Ui`: shared drawing helpers, including `DayIcon` which renders the tray icon with the day number.
 - `TrayApp` (ApplicationContext) owns the `NotifyIcon`, context menu, and creates `CalendarPopup` and `DesktopWidget` (both owner-drawn `Form`s).
+
+For OAuth, event parsing, and protected storage, see `GoogleCalendar.cs`. For background sync, reminders, and shared event rows, see `CalendarAgenda.cs`. For live sign-in or release configuration, follow [Google Calendar setup](packaging/README.md#google-calendar-setup).
 
 ## Asset generation
 

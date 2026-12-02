@@ -10,7 +10,6 @@
 
 [![Latest release](https://img.shields.io/github/v/release/fr2ad/Khorshid?label=download&color=e2402f)](https://github.com/fr2ad/Khorshid/releases/latest)
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0067c0)
-![Size](https://img.shields.io/badge/size-~60%20KB-ffb03b)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
 <img src="docs/screenshot-light.png" alt="Khorshid calendar opened from the Windows taskbar" width="900">
@@ -23,7 +22,8 @@
 - **Month calendar, one click away.** Saturday-first weeks, Gregorian day numbers under every Persian date, Fridays and all official holidays (including the lunar religious ones) tinted red, the occasions of Iran's official calendar, and today's Hijri (lunar) date at the top.
 - **Desktop widget.** An optional card with the weekday, date and the day's occasion. It sits on the desktop behind your windows; drag it anywhere, pin it above other windows, or double-click it to open the calendar.
 - **Feels native.** Follows Windows light and dark mode, sharp on high-DPI screens, rounded corners on Windows 11, and RTL throughout.
-- **Tiny and private.** A single ~60 KB exe with no dependencies beyond Windows itself. No internet access, no telemetry, no accounts.
+- **Google Calendar, if you connect it.** See the next event in the tray popup and desktop widget, expand either view to see today's agenda, join Google Meet, and get Windows notifications at event start.
+- **Local by default.** The Persian calendar works offline, and Khorshid has no telemetry.
 
 <table>
   <tr>
@@ -81,6 +81,10 @@ Or exit Khorshid from its tray menu and delete its folder and `Khorshid` Start M
 | Right-click the tray icon | Desktop widget, start with Windows, exit |
 | Right-click the widget | Keep on top, hide widget |
 
+## Google Calendar
+
+Right-click the tray icon and choose **اتصال به تقویم گوگل** (Connect Google Calendar), then grant read-only access in your browser. Open **رویدادها** (Events) on the popup or widget for today's agenda, or click a date in the month grid. Timed event reminders work while Khorshid is running and can be turned off in the tray menu. The same menu lets you refresh or disconnect. See the [privacy policy](docs/privacy.md).
+
 ## Holidays and Hijri dates
 
 Khorshid marks all of Iran's official holidays, both the fixed Solar Hijri ones (Nowruz, 12 and 13 Farvardin, 14 and 15 Khordad, 22 Bahman, 29 Esfand) and the religious ones that follow the lunar calendar (Tasua and Ashura, Arbaeen, Eid al-Fitr, Eid al-Adha, Ghadir and the rest). Fridays and holidays are tinted red in the calendar, and the tray icon turns red on those days. It also lists the main occasions of the official calendar; days that have one show a small dot, and hovering a day shows its occasions in the footer.
@@ -99,7 +103,8 @@ cd Khorshid
 
 | Path | Contents |
 | --- | --- |
-| `Khorshid.cs` | The whole app: tray icon, calendar popup, desktop widget |
+| `Khorshid.cs` | Tray icon, calendar popup, desktop widget, and Persian calendar |
+| `GoogleCalendar.cs`, `CalendarAgenda.cs` | Google sign-in, event sync, agenda controls, and reminders |
 | `build.ps1` | Builds `Khorshid.exe` |
 | `install.ps1` | Per-user installer used by the one-line install |
 | `tools/` | `make-assets.ps1` regenerates screenshots, icon and Store logos |
@@ -107,9 +112,11 @@ cd Khorshid
 
 Khorshid uses the [Vazirmatn](https://github.com/rastikerdar/vazirmatn) font when it's installed and falls back to Segoe UI.
 
+Run `.\tests\run-calendar-tests.ps1` for the Google Calendar fixtures. Source builds require a Desktop OAuth client to connect. See [Google Calendar setup](packaging/README.md#google-calendar-setup).
+
 ## فارسی
 
-**خورشید** تاریخ شمسی امروز را در نوار وظیفه ویندوز نشان می‌دهد. با یک کلیک تقویم ماه باز می‌شود، با تاریخ میلادی زیر هر روز و تعطیلات رسمی به رنگ قرمز. یک ویجت کوچک هم برای دسکتاپ دارد. برنامه حجم بسیار کمی دارد، به اینترنت وصل نمی‌شود و هیچ اطلاعاتی جمع نمی‌کند.
+**خورشید** تاریخ شمسی امروز را در نوار وظیفه ویندوز نشان می‌دهد. با یک کلیک تقویم ماه باز می‌شود، با تاریخ میلادی زیر هر روز و تعطیلات رسمی به رنگ قرمز. یک ویجت کوچک هم برای دسکتاپ دارد. تقویم شمسی آفلاین کار می‌کند. در صورت اتصال به تقویم گوگل، برنامه رویدادهای روز، پیوند ورود به Google Meet و یادآوری زمان شروع رویداد را نشان می‌دهد.
 
 برای نصب، PowerShell را باز کنید و این دستور را اجرا کنید:
 

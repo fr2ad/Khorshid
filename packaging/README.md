@@ -39,7 +39,7 @@ In Partner Center, open the app and **Start submission**:
 | Section | What to enter |
 | --- | --- |
 | **Pricing and availability** | Free; markets of your choice |
-| **Properties** | Category *Productivity* (or *Utilities & tools*). Privacy policy: not required, because the app collects no data |
+| **Properties** | Category *Productivity* (or *Utilities & tools*). Supply the public URL of the [privacy policy](../docs/privacy.md) for builds with Google Calendar. |
 | **Age ratings** | Complete the questionnaire; Khorshid has no user content, chat, ads or purchases, so it rates for everyone |
 | **Packages** | Upload `dist\Khorshid_<version>.msix` (unsigned is fine) |
 | **Store listings** | Add **English (United States)** and **Persian (Iran)**; text is in [`store-listing.md`](store-listing.md). Screenshots: `docs/screenshot-light.png` and `docs/screenshot-dark.png` (1920×1080). Store logo: `assets/logo.png` |
@@ -74,3 +74,12 @@ Uninstall the test version from **Settings → Apps** before installing the Stor
 
 - **Start with Windows** uses the package's `StartupTask` (declared in `AppxManifest.xml`, off by default). In the packaged app, the tray menu item opens **Settings → Apps → Startup**, where the user switches it on. The plain exe uses the registry Run key instead.
 - **Settings** in `%APPDATA%\Khorshid` are redirected into the package's private storage and removed on uninstall.
+
+## Google Calendar setup
+
+1. In a Google Cloud project, enable the Google Calendar API. Configure Google Auth Platform with an external audience and the `https://www.googleapis.com/auth/calendar.events.owned.readonly` scope. Use a separate test project and add your account as a test user.
+2. Create an OAuth client of type **Desktop app** and download its JSON. For a local standalone build, save it as `%APPDATA%\Khorshid\google-oauth.json`. To embed the desktop client in an EXE or MSIX, set `KHORSHID_GOOGLE_OAUTH_JSON` to the downloaded file's full path before running the build script. Keep the downloaded file outside the repository.
+3. Before distributing a build with sign-in enabled, publish the privacy policy on a public site you control, link it from the app's public home page and Store listing, and complete Google's applicable OAuth verification for the production project. Build the public artifacts with that project's Desktop client.
+4. With a test account, connect from the tray, confirm events and a Meet link appear, restart to exercise stored authorization, and verify an event-start notification. Repeat on the standalone EXE and an installed MSIX.
+
+[Google desktop OAuth setup](https://developers.google.com/identity/protocols/oauth2/native-app) · [Google verification requirements](https://support.google.com/cloud/answer/13464321)

@@ -21,7 +21,8 @@ Copy these into Partner Center → **Store listings**.
 > • Official fixed-date holidays: Nowruz, Nature Day, 14 & 15 Khordad, 22 Bahman, 29 Esfand
 > • Optional desktop widget you can drag anywhere or keep on top
 > • Light and dark mode, sharp on high-DPI screens
-> • Tiny, fast and private: no internet access, no ads, no data collection
+> • Optional Google Calendar agenda, Google Meet links, and event start reminders
+> • Offline Persian calendar, with no ads or telemetry
 
 **What's new in this version:** First release.
 
@@ -33,7 +34,7 @@ Month calendar with Gregorian dates
 Official holidays highlighted
 Desktop widget
 Light and dark mode
-No internet access or data collection
+Optional Google Calendar agenda and reminders
 ```
 
 **Search terms** (up to 7)
@@ -67,7 +68,8 @@ date widget
 > • نمایش تعطیلات رسمی با تاریخ ثابت: نوروز، روز طبیعت، ۱۴ و ۱۵ خرداد، ۲۲ بهمن، ۲۹ اسفند
 > • ویجت دسکتاپ قابل جابه‌جایی
 > • حالت روشن و تیره
-> • سبک، سریع و امن: بدون اینترنت، بدون تبلیغ و بدون جمع‌آوری اطلاعات
+> • اتصال اختیاری به تقویم گوگل برای نمایش رویدادها، ورود به جلسه‌های Google Meet و یادآوری زمان شروع
+> • تقویم شمسی آفلاین، بدون تبلیغ و بدون جمع‌آوری داده‌های استفاده از برنامه
 
 **تازه‌های این نسخه:** نخستین نسخه.
 
@@ -79,7 +81,7 @@ date widget
 نمایش تعطیلات رسمی
 ویجت دسکتاپ
 حالت روشن و تیره
-بدون اینترنت و جمع‌آوری اطلاعات
+رویدادها و یادآوری‌های تقویم گوگل
 ```
 
 **کلمات جستجو**
@@ -101,4 +103,4 @@ date widget
 | Screenshots (desktop, 1920×1080) | `docs/screenshot-light.png`, `docs/screenshot-dark.png` |
 | Store logo (1:1) | `assets/logo.png` |
 | Category | Productivity |
-| Privacy policy | Not required (no personal data collected) |
+| Privacy policy | Public URL for [docs/privacy.md](../docs/privacy.md) |
