@@ -60,18 +60,35 @@ namespace Khorshid
             return new DateTimeOffset(midnight, offset);
         }
 
-        public static CalendarEvent Next(IEnumerable<CalendarEvent> events, DateTimeOffset now)
+        public static List<CalendarEvent> ForAgenda(IEnumerable<CalendarEvent> events, DateTime day, DateTimeOffset now, TimeZoneInfo zone)
         {
-            return events.Where(e => !e.AllDay && (e.Start >= now || e.End > now))
+            if (day.Date == TimeZoneInfo.ConvertTime(now, zone).Date)
+                events = events.Where(e => e.AllDay || e.End > now || e.Start > now);
+            return ForDay(events, day, zone);
+        }
+
+        public static CalendarEvent NextToday(IEnumerable<CalendarEvent> events, DateTimeOffset now, TimeZoneInfo zone)
+        {
+            var today = ForAgenda(events, TimeZoneInfo.ConvertTime(now, zone).Date, now, zone);
+            return today.FirstOrDefault(e => !e.AllDay) ?? today.FirstOrDefault();
+        }
+
+        public static CalendarEvent NextWithinHalfHour(IEnumerable<CalendarEvent> events, DateTimeOffset now)
+        {
+            DateTimeOffset limit = now.AddMinutes(30);
+            return events.Where(e => !e.AllDay && e.Start >= now && e.Start <= limit && e.End > now)
                 .OrderBy(e => e.Start).FirstOrDefault();
         }
 
-        public string LocalTime(DateTime today)
+        public string LocalTime(DateTime day, bool compact)
         {
             if (AllDay) return "تمام‌روز";
             DateTime local = Start.LocalDateTime;
             string time = Persian.Digits(local.ToString("HH:mm", CultureInfo.InvariantCulture));
-            return local.Date == today.Date ? time : Persian.ShortDate(local) + "، " + time;
+            if (local.Date == day.Date) return time;
+            if (compact && local.Date > day.Date)
+                return "نوبت بعدی، " + Persian.WeekDays[Persian.Col(local)] + " " + Persian.ShortDate(local) + "، " + time;
+            return Persian.ShortDate(local) + "، " + time;
         }
 
         public static string ValidMeetUrl(string value)
@@ -90,7 +107,7 @@ namespace Khorshid
         const string TokenUrl = "https://oauth2.googleapis.com/token";
         const string EventsUrl = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
         const string Fields = "nextPageToken,items(id,summary,status,start(date,dateTime),end(date,dateTime),"
-            + "attendees(self,responseStatus),hangoutLink,conferenceData(entryPoints(entryPointType,uri))";
+            + "attendees(self,responseStatus),hangoutLink,conferenceData(entryPoints(entryPointType,uri)))";
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         static readonly HttpClient DefaultHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(20) };
@@ -189,7 +206,7 @@ namespace Khorshid
                         bool valid = query != null && query["state"] == state;
                         string code = valid ? query["code"] : null;
                         bool refused = valid && !string.IsNullOrEmpty(query["error"]);
-                        string body = code != null ? "Return to Khorshid to finish connecting Google Calendar."
+                        string body = code != null ? "Khorshid will open your agenda when sign-in finishes. You can close this tab."
                             : refused ? "Google Calendar authorization was canceled. Return to Khorshid."
                             : "Invalid authorization response.";
                         string status = code != null || refused ? "200 OK" : "400 Bad Request";

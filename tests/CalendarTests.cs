@@ -51,8 +51,21 @@ static class CalendarTests
               CalendarEvent.ValidMeetUrl("https://meet.google.com@evil.example/abc") == null, "Reject unsafe Meet URLs");
         var first = events[0];
         var notified = new HashSet<string>();
-        Check(CalendarEvent.Next(events, first.Start.AddMinutes(1)) == first, "Prefer an in-progress event");
-        Check(CalendarEvent.Next(events, first.End) == events[2], "After an event ends, show the next event");
+        Check(CalendarEvent.NextToday(events, first.Start.AddMinutes(1), iran) == first, "Show an in-progress event today");
+        Check(CalendarEvent.NextToday(events, first.End, iran) == events[2], "After an event ends, show the next event today");
+        var repeat = new CalendarEvent { Id = "recurring_2", Title = first.Title,
+            Start = first.Start.AddDays(3), End = first.End.AddDays(3) };
+        Check(CalendarEvent.NextToday(new[] { first, repeat }, first.End, iran) == null,
+            "The popup stays empty when today's event has ended and the next occurrence is days away");
+        Check(CalendarEvent.ForAgenda(new[] { first, repeat }, day, first.End, iran).Count == 0,
+            "Today's expanded agenda drops events as they end");
+        Check(CalendarEvent.ForAgenda(new[] { first, repeat }, day.AddDays(-1), first.End, iran).Count == 1,
+            "A selected past date retains its event history");
+        var near = new CalendarEvent { Id = "near", Start = first.End.AddMinutes(30), End = first.End.AddMinutes(45) };
+        Check(CalendarEvent.NextWithinHalfHour(new[] { first, repeat, near }, first.End) == near,
+            "The widget includes an event starting exactly 30 minutes from now");
+        Check(CalendarEvent.NextWithinHalfHour(new[] { first, repeat, near }, first.End.AddSeconds(-1)) == null,
+            "The widget excludes events already in progress or beyond the next 30 minutes");
         Check(first.ReminderDue(first.Start, false, notified), "Notify at the start");
         notified.Add(first.ReminderKey);
         Check(!first.ReminderDue(first.Start.AddSeconds(1), false, notified), "Deduplicate a reminder");
@@ -115,6 +128,9 @@ static class CalendarTests
             Check(request.RequestUri.Host == "www.googleapis.com" &&
                 request.RequestUri.AbsolutePath.EndsWith("/calendars/primary/events") &&
                 query["singleEvents"] == "true" && query["orderBy"] == "startTime", "Fetch expanded primary calendar events");
+            Check(query["fields"] == "nextPageToken,items(id,summary,status,start(date,dateTime),end(date,dateTime),"
+                + "attendees(self,responseStatus),hangoutLink,conferenceData(entryPoints(entryPointType,uri)))",
+                "Send a complete Calendar API field selector, including Meet links");
             string access = request.Headers.Authorization.Parameter;
             if (Requests == 2 || Requests == 6) return Payload(HttpStatusCode.Unauthorized, "{}");
             Check(access == "second", "Use the refreshed access token");
@@ -179,12 +195,36 @@ static class CalendarTests
                 widget.Controls.OfType<AgendaRow>().Single().Controls.OfType<Button>()
                     .Single(button => button.Text == "رویدادها").PerformClick();
                 Check(popup.AgendaDay == DateTime.Today && popup.AgendaExpanded, "Expand the shared agenda to today");
+                var calendarButtons = popup.Controls.OfType<PillButton>().ToArray();
+                var widgetButtons = widget.Controls.OfType<AgendaRow>().Single().Controls.OfType<PillButton>().ToArray();
+                Check(calendarButtons.Length == 3 && widgetButtons.Length == 2 &&
+                    calendarButtons.Single(button => button.Text == "امروز").Height ==
+                    widgetButtons.Single(button => button.Text == "رویدادها").Height,
+                    "Calendar and widget actions share the same pill height");
                 var rows = popup.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<AgendaRow>().ToArray();
                 Check(rows.Length == 3 && rows.Count(row => row.Controls.OfType<Button>()
-                    .Any(button => button.Visible && button.Text.Contains("Meet"))) == 2, "Show join buttons only for Meet events");
+                    .Any(button => button.Visible && button.Text == "ورود به گوگل میت")) == 2, "Show Persian join buttons only for Meet events");
+                popup.UpdateCalendarRow(true, upcoming, "");
+                var header = popup.Controls.OfType<AgendaRow>().Single();
+                Check(!header.Controls.OfType<Button>().Any(button => button.Visible && button.Text == "ورود به گوگل میت"),
+                    "The expanded agenda doesn't repeat the compact Meet action");
+                popup.UpdateAgenda(Enumerable.Repeat(upcoming, 12).ToList(), "");
+                var list = popup.Controls.OfType<FlowLayoutPanel>().Single();
+                Check(list.VerticalScroll.Visible && !list.HorizontalScroll.Visible, "Long agendas scroll vertically only");
+                popup.UpdateCalendarRow(true, null, "");
+                popup.UpdateAgenda(new List<CalendarEvent>(), "");
+                Check(popup.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Label>().Any(label => label.Text == AgendaRow.NoEventsToday),
+                    "Show the requested Persian empty message in the expanded popup");
+                popup.ShowNear(new Point(100, 100));
+                popup.UpdateCalendarRow(true, null, "");
+                Check(popup.Controls.OfType<AgendaRow>().Single().Controls.OfType<Label>().Any(label => label.Text == AgendaRow.NoEventsToday),
+                    "Show the requested Persian empty message in the compact popup");
                 using (var image = new Bitmap(popup.Width, popup.Height))
                     popup.DrawToBitmap(image, new Rectangle(0, 0, image.Width, image.Height));
                 popup.UpdateCalendarRow(false, null, "");
+                int occupiedHeight = widget.Height;
+                widget.UpdateCalendarRow(true, null, "");
+                Check(widget.Height < occupiedHeight, "An empty widget reclaims the event space");
                 widget.UpdateCalendarRow(false, null, "");
                 Check(popup.Height == popupHeight && widget.Height == widgetHeight, "Collapse both surfaces on disconnect");
             }

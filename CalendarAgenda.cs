@@ -13,7 +13,8 @@ namespace Khorshid
 {
     sealed class CalendarConnection
     {
-        static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
+        static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(30);
+        static readonly TimeSpan ReminderSnapshotMaxAge = RefreshInterval + TimeSpan.FromMinutes(15);
         readonly HashSet<string> notified = CalendarStorage.ReadReminders();
         GoogleCalendarApi api;
         CancellationTokenSource session;
@@ -197,11 +198,8 @@ namespace Khorshid
             }
         }
 
-        public CalendarEvent Next(DateTimeOffset now)
-        {
-            var limit = CalendarEvent.DayStart(TimeZoneInfo.ConvertTime(now, zone).Date.AddDays(31), zone);
-            return CalendarEvent.Next(rolling.Where(e => e.Start < limit), now);
-        }
+        public CalendarEvent NextToday(DateTimeOffset now) { return CalendarEvent.NextToday(rolling, now, zone); }
+        public CalendarEvent NextWithinHalfHour(DateTimeOffset now) { return CalendarEvent.NextWithinHalfHour(rolling, now); }
 
         public string CompactStatus
         {
@@ -214,16 +212,16 @@ namespace Khorshid
             }
         }
 
-        public List<CalendarEvent> EventsFor(DateTime day, out string status)
+        public List<CalendarEvent> EventsFor(DateTime day, DateTimeOffset now, out string status)
         {
             status = CompactStatus;
             if (!Connected) return new List<CalendarEvent>();
             if (rollingDay != DateTime.MinValue && day >= rollingDay && day < rollingDay.AddDays(31))
-                return CalendarEvent.ForDay(rolling, day, zone);
+                return CalendarEvent.ForAgenda(rolling, day, now, zone);
             if (extraDay == day)
             {
                 status = attemptedDay == day && extraFailed ? "به‌روزرسانی این روز ناموفق بود" : "";
-                return CalendarEvent.ForDay(extra, day, zone);
+                return CalendarEvent.ForAgenda(extra, day, now, zone);
             }
             status = attemptedDay == day && extraFailed ? "دریافت رویدادهای این روز ناموفق بود"
                 : rollingFailed && lastSuccess == DateTimeOffset.MinValue ? CompactStatus : "در حال دریافت رویدادها…";
@@ -233,7 +231,7 @@ namespace Khorshid
         public List<CalendarEvent> TakeReminders(DateTimeOffset now)
         {
             var due = new List<CalendarEvent>();
-            if (!Connected || wakePending || now - lastSuccess > TimeSpan.FromMinutes(15)) return due;
+            if (!Connected || wakePending || now - lastSuccess > ReminderSnapshotMaxAge) return due;
             if (Settings.CalendarReminders)
                 due.AddRange(rolling.Where(e => e.ReminderDue(now, catchUp, notified)));
             catchUp = false;
@@ -266,52 +264,76 @@ namespace Khorshid
 
     sealed class AgendaRow : Panel
     {
-        readonly Label title = new Label { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.Yes };
-        readonly Label time = new Label { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.Yes };
-        readonly Button join = FlatButton("ورود به Meet");
-        readonly Button expand = FlatButton("رویدادها");
-        readonly int height;
+        public const string NoEventsToday = "برای امروز رویدادی وجود ندارد";
+        public const int EventHeight = 56;
+        readonly Label title = new Label { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.No };
+        // WinForms mirrors text alignment on controls with right-to-left reading order.
+        readonly Label time = new Label { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes };
+        readonly PillButton join, expand;
         readonly float scale;
         readonly bool expandable;
-        readonly Font titleFont, timeFont;
+        readonly Font titleFont, timeFont, buttonFont;
         string meetUrl;
+        bool showEvent;
+        Color divider;
+        public string EventId { get; private set; }
 
         public AgendaRow(float scale, Action toggle)
         {
             this.scale = scale;
             expandable = toggle != null;
-            height = Px(48);
-            Height = height;
-            titleFont = title.Font = Ui.F(12 * scale, false);
-            timeFont = time.Font = Ui.F(11 * scale, false);
-            join.Font = expand.Font = titleFont;
+            join = new PillButton("ورود به گوگل میت", scale);
+            expand = new PillButton("رویدادها", scale);
+            Height = Px(expandable ? 42 : EventHeight);
+            titleFont = title.Font = Ui.F(13 * scale, true);
+            timeFont = time.Font = Ui.F(12 * scale, false);
+            buttonFont = join.Font = expand.Font = Ui.F(12 * scale, false);
             Controls.AddRange(new Control[] { title, time, join, expand });
             expand.Visible = expandable;
             if (toggle != null) expand.Click += (s, e) => toggle();
             join.Click += (s, e) => OpenMeet(meetUrl);
         }
 
-        public void UpdateRow(CalendarEvent item, DateTime day, string status, Theme theme, bool expanded)
+        public void UpdateRow(CalendarEvent item, DateTime day, string status, Theme theme, bool expanded, string emptyText = "")
         {
             string link = item == null ? null : item.MeetUrl;
-            title.Text = item == null ? "رویداد زمان‌دار پیش رو نیست" : item.Title;
-            time.Text = item == null ? status : item.LocalTime(day) + (status.Length == 0 ? "" : " • " + status);
-            if (item == null && status.Length != 0) { title.Text = status; time.Text = ""; }
+            EventId = item == null ? null : item.Id;
+            showEvent = item != null;
+            title.Text = item == null ? (status.Length == 0 ? emptyText : status) : item.Title;
+            time.Text = item == null ? "" : item.LocalTime(day, expandable) + (status.Length == 0 ? "" : " • " + status);
+            char firstLetter = title.Text.FirstOrDefault(char.IsLetter);
+            bool rtl = firstLetter >= '\u0590' && firstLetter <= '\u08ff';
+            title.RightToLeft = rtl ? RightToLeft.Yes : RightToLeft.No;
+            title.TextAlign = rtl ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
+            title.AccessibleName = title.Text;
             meetUrl = link;
             join.Visible = link != null;
+            join.AccessibleDescription = link == null ? "" : item.Title;
             expand.Text = expanded ? "بستن" : "رویدادها";
+            expand.AccessibleName = expanded ? "بستن فهرست رویدادها" : "نمایش فهرست رویدادها";
             BackColor = theme.Bg;
+            divider = theme.Line;
             title.ForeColor = theme.Text;
             time.ForeColor = theme.Muted;
-            ApplyButton(join, theme);
-            ApplyButton(expand, theme);
+            join.ApplyTheme(theme, expandable);
+            expand.ApplyTheme(theme);
+            Height = Px(expandable ? (showEvent ? 87 : 42) : EventHeight);
             PositionControls();
+            Invalidate();
         }
 
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
-            if (title != null && height != 0) PositionControls();
+            if (title != null && scale != 0) PositionControls();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (!divider.IsEmpty)
+                using (var pen = new Pen(divider))
+                    e.Graphics.DrawLine(pen, 0, expandable ? 0 : Height - 1, Width, expandable ? 0 : Height - 1);
         }
 
         protected override void Dispose(bool disposing)
@@ -320,40 +342,29 @@ namespace Khorshid
             if (!disposing) return;
             if (titleFont != null) titleFont.Dispose();
             if (timeFont != null) timeFont.Dispose();
+            if (buttonFont != null) buttonFont.Dispose();
         }
 
         void PositionControls()
         {
-            int x = Px(4), y = Px(9), buttonHeight = Px(29);
+            int x = Px(2), buttonHeight = Px(PillButton.LogicalHeight);
             if (expandable)
             {
-                expand.SetBounds(x, y, Px(62), buttonHeight);
-                x += Px(68);
+                expand.SetBounds(x, Px(showEvent ? 51 : 6), Px(66), buttonHeight);
+                x += Px(74);
             }
+            int textStart = expandable && !showEvent ? x : Px(2);
             if (meetUrl != null)
             {
-                join.SetBounds(x, y, Px(90), buttonHeight);
-                x += Px(96);
+                join.SetBounds(x, Px(expandable ? 51 : 12), Px(112), buttonHeight);
+                if (!expandable) textStart = x + Px(118);
             }
-            int width = Math.Max(0, Width - x - Px(5));
-            title.SetBounds(x, Px(2), width, Px(23));
-            time.SetBounds(x, Px(24), width, Px(19));
+            int width = Math.Max(0, Width - textStart - Px(5));
+            title.SetBounds(textStart, Px(4), width, Px(expandable && !showEvent ? 34 : 24));
+            time.SetBounds(textStart, Px(27), width, Px(23));
         }
 
         int Px(float value) { return (int)Math.Round(value * scale); }
-
-        static Button FlatButton(string text)
-        {
-            return new Button { Text = text, AutoEllipsis = true, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false };
-        }
-
-        static void ApplyButton(Button button, Theme theme)
-        {
-            button.ForeColor = theme.Text;
-            button.BackColor = theme.Bg;
-            button.FlatAppearance.BorderColor = theme.Line;
-            button.FlatAppearance.MouseOverBackColor = theme.Hover;
-        }
 
         static void OpenMeet(string link)
         {
@@ -365,5 +376,6 @@ namespace Khorshid
                 MessageBox.Show("مرورگر برای باز کردن پیوند جلسه در دسترس نیست.", "خورشید");
             }
         }
+
     }
 }

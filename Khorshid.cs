@@ -576,8 +576,10 @@ namespace Khorshid
             var disconnect = new ToolStripMenuItem("قطع اتصال تقویم گوگل");
             var reminders = new ToolStripMenuItem("یادآوری رویدادها") { CheckOnClick = true, Checked = Settings.CalendarReminders };
             connect.Click += async (s, e) => {
+                Point anchor = Cursor.Position;
                 string message = await calendar.ConnectAsync();
                 if (message != null) MessageBox.Show(message, "خورشید");
+                else if (calendar.Connected && !quitting) popup.ShowNear(anchor, true);
             };
             refresh.Click += (s, e) => calendar.RefreshNow();
             disconnect.Click += (s, e) => {
@@ -604,8 +606,8 @@ namespace Khorshid
             widget.OpenCalendar += (s, e) => ShowPopup();
             widget.OpenAgenda += (s, e) => ShowAgenda();
             widget.HideRequested += (s, e) => { miWidget.Checked = false; };
-            popup.AgendaDayChanged += day => { calendar.SelectDay(day); UpdateCalendarViews(true); };
-            calendar.Changed += () => UpdateCalendarViews(true);
+            popup.AgendaDayChanged += day => { calendar.SelectDay(day); UpdateCalendarViews(); };
+            calendar.Changed += UpdateCalendarViews;
 
             timer.Interval = 1000;
             timer.Tick += (s, e) => Tick();
@@ -615,7 +617,7 @@ namespace Khorshid
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
-            UpdateCalendarViews(true);
+            UpdateCalendarViews();
             Tick();
             if (Settings.Widget) widget.Show();
         }
@@ -637,7 +639,7 @@ namespace Khorshid
             }
             RefreshDate();
             calendar.RefreshIfDue();
-            UpdateCalendarViews(false);
+            UpdateCalendarViews();
             ShowReminders(tray, calendar.TakeReminders(DateTimeOffset.UtcNow));
         }
 
@@ -650,17 +652,17 @@ namespace Khorshid
             tray.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
         }
 
-        void UpdateCalendarViews(bool rebuildAgenda)
+        void UpdateCalendarViews()
         {
             if (quitting || (!calendar.ShowAgenda && !popup.CalendarVisible && !widget.CalendarVisible)) return;
-            var upcoming = calendar.Next(DateTimeOffset.UtcNow);
+            var now = DateTimeOffset.UtcNow;
             string status = calendar.CompactStatus;
-            popup.UpdateCalendarRow(calendar.ShowAgenda, upcoming, status);
-            widget.UpdateCalendarRow(calendar.ShowAgenda, upcoming, status);
-            if (rebuildAgenda && popup.AgendaExpanded)
+            popup.UpdateCalendarRow(calendar.ShowAgenda, calendar.NextToday(now), status);
+            widget.UpdateCalendarRow(calendar.ShowAgenda, calendar.NextWithinHalfHour(now), status);
+            if (popup.AgendaExpanded)
             {
                 string dayStatus;
-                var events = calendar.EventsFor(popup.AgendaDay, out dayStatus);
+                var events = calendar.EventsFor(popup.AgendaDay, now, out dayStatus);
                 popup.UpdateAgenda(events, dayStatus);
             }
         }
@@ -725,6 +727,75 @@ namespace Khorshid
         }
     }
 
+    sealed class PillButton : Button
+    {
+        public const int LogicalHeight = 32;
+        readonly float scale;
+        readonly int chevron;
+
+        public PillButton(string label, float scale, int chevron = 0)
+        {
+            this.scale = scale;
+            this.chevron = chevron;
+            AccessibleName = label;
+            Text = chevron == 0 ? label : "";
+            RightToLeft = RightToLeft.Yes;
+            FlatStyle = FlatStyle.Flat;
+            UseVisualStyleBackColor = false;
+        }
+
+        public void ApplyTheme(Theme theme, bool primary = false)
+        {
+            ForeColor = primary ? theme.TodayText : theme.Text;
+            BackColor = primary ? theme.TodayBg : theme.Bg;
+            FlatAppearance.BorderColor = primary ? theme.TodayBg : theme.Muted;
+            FlatAppearance.MouseOverBackColor = primary ? ControlPaint.Dark(theme.TodayBg, .06f) : theme.Hover;
+            FlatAppearance.MouseDownBackColor = primary ? ControlPaint.Dark(theme.TodayBg, .12f) : theme.Line;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Width < 2 || Height < 2) return;
+            bool hovered = Enabled && ClientRectangle.Contains(PointToClient(MousePosition));
+            bool pressed = hovered && Capture && (MouseButtons & MouseButtons.Left) != 0;
+            Color fill = pressed ? FlatAppearance.MouseDownBackColor
+                : hovered ? FlatAppearance.MouseOverBackColor : BackColor;
+            Color text = Enabled ? ForeColor : SystemColors.GrayText;
+            var g = e.Graphics;
+            g.Clear(Parent == null ? BackColor : Parent.BackColor);
+            var previousSmoothing = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var bounds = new RectangleF(.5f, .5f, Width - 1, Height - 1);
+            using (var shape = Ui.Round(bounds, Math.Min(bounds.Width, bounds.Height) / 2))
+            using (var brush = new SolidBrush(fill))
+            using (var outline = new Pen(FlatAppearance.BorderColor))
+            {
+                g.FillPath(brush, shape);
+                g.DrawPath(outline, shape);
+            }
+            if (Focused && ShowFocusCues)
+            {
+                var focus = RectangleF.Inflate(bounds, -3 * scale, -3 * scale);
+                if (focus.Width > 0 && focus.Height > 0)
+                    using (var shape = Ui.Round(focus, Math.Min(focus.Width, focus.Height) / 2))
+                    using (var outline = new Pen(text) { DashStyle = DashStyle.Dot })
+                        g.DrawPath(outline, shape);
+            }
+            if (chevron != 0)
+            {
+                float cx = Width / 2f, cy = Height / 2f, dx = chevron * 3.5f * scale, dy = 6 * scale;
+                using (var pen = new Pen(text, 1.8f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    g.DrawLines(pen, new[] { new PointF(cx - dx, cy - dy), new PointF(cx + dx, cy), new PointF(cx - dx, cy + dy) });
+            }
+            g.SmoothingMode = previousSmoothing;
+            if (chevron == 0)
+                TextRenderer.DrawText(g, Text, Font, ClientRectangle, text,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.RightToLeft | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+    }
+
     // ---------------------------------------------------------------- month calendar popup
 
     class CalendarPopup : Form
@@ -735,19 +806,21 @@ namespace Khorshid
         Theme th = Theme.Current();
         int viewYear, viewMonth;
         int hoverDay = -1;      // 0-based day of the viewed month under the mouse
-        int hoverButton;        // 1 = previous, 2 = next, 3 = today
-        RectangleF prevRect, nextRect, todayRect;
         readonly RectangleF[] cells = new RectangleF[31];
         readonly Font fTitle = Ui.F(19, true), fSub = Ui.F(12.5f, false), fMonth = Ui.F(16, true),
             fMonthSub = Ui.F(11.5f, false), fWeek = Ui.F(12, false), fDay = Ui.F(16, false),
             fDaySmall = Ui.F(10, false), fFoot = Ui.F(12.5f, false);
         readonly AgendaRow upcoming;
-        readonly Label agendaHeading;
         readonly FlowLayoutPanel agendaList;
-        readonly Font fAgenda;
+        readonly Font fAgenda, fButton;
+        readonly PillButton previousMonth, nextMonth, todayButton;
         CalendarEvent displayedEvent;
         string displayedStatus;
         DateTime displayedDay;
+        DateTime displayedAgendaDay, displayedAgendaToday;
+        List<CalendarEvent> displayedAgenda;
+        string displayedAgendaStatus;
+        int agendaContentHeight;
         bool agendaOnly;
         Point anchor;
 
@@ -771,10 +844,18 @@ namespace Khorshid
             ClientSize = new Size((int)(W * scale), (int)(H * scale));
             upcoming = new AgendaRow(scale, ToggleAgenda);
             fAgenda = Ui.F(12.5f * scale, false);
-            agendaHeading = new Label { Font = fAgenda, TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.Yes };
+            fButton = Ui.F(12 * scale, false);
+            previousMonth = new PillButton("ماه قبل", scale, 1) { TabIndex = 0 };
+            nextMonth = new PillButton("ماه بعد", scale, -1) { TabIndex = 1 };
+            todayButton = new PillButton("امروز", scale) { Font = fButton, TabIndex = 2 };
+            previousMonth.Click += (s, e) => ShiftMonth(-1);
+            nextMonth.Click += (s, e) => ShiftMonth(1);
+            todayButton.Click += (s, e) => { ResetToToday(); Invalidate(); };
+            upcoming.TabIndex = 3;
             agendaList = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
-            upcoming.Visible = agendaHeading.Visible = agendaList.Visible = false;
-            Controls.AddRange(new Control[] { upcoming, agendaHeading, agendaList });
+            agendaList.TabIndex = 4;
+            upcoming.Visible = agendaList.Visible = false;
+            Controls.AddRange(new Control[] { previousMonth, nextMonth, todayButton, upcoming, agendaList });
             Deactivate += (s, e) => HidePopup();
             ResetToToday();
         }
@@ -800,11 +881,15 @@ namespace Khorshid
         {
             th = Theme.Current();
             BackColor = th.Bg;
+            previousMonth.ApplyTheme(th);
+            nextMonth.ApplyTheme(th);
+            todayButton.ApplyTheme(th);
             viewYear = Persian.Year(DateTime.Today);
             viewMonth = Persian.Month(DateTime.Today);
             hoverDay = -1;
-            hoverButton = 0;
             displayedStatus = null;
+            displayedAgenda = null;
+            LayoutAgenda();
             SetAgendaDay(DateTime.Today);
         }
 
@@ -813,7 +898,6 @@ namespace Khorshid
             anchor = position;
             AgendaExpanded = CalendarVisible && expandAgenda;
             ResetToToday();
-            LayoutAgenda();
             Show();
             Activate();
             Native.SetForegroundWindow(Handle);
@@ -823,23 +907,30 @@ namespace Khorshid
         void LayoutAgenda()
         {
             Rectangle wa = Screen.FromPoint(anchor).WorkingArea;
+            int monthRows = MonthRows();
+            int calendarHeight = Px(H - (6 - monthRows) * RowH);
             // On a short work area, show the selected day by itself so the list stays usable.
-            agendaOnly = AgendaExpanded && wa.Height < Px(H + 48 + 28 + 96 + 32);
-            int top = agendaOnly ? Px(8) : Px(H);
+            int minimumListHeight = Math.Min(agendaContentHeight, Px(AgendaRow.EventHeight * 2));
+            agendaOnly = AgendaExpanded && wa.Height < calendarHeight + upcoming.Height + minimumListHeight + Px(32);
+            int top = agendaOnly ? Px(8) : calendarHeight;
             int inset = Px(Pad), width = ClientSize.Width - inset * 2;
-            upcoming.SetBounds(inset, top, width, Px(48));
+            int buttonHeight = Px(PillButton.LogicalHeight);
+            previousMonth.SetBounds(Px(W - Pad) - buttonHeight, Px(81), buttonHeight, buttonHeight);
+            nextMonth.SetBounds(inset, Px(81), buttonHeight, buttonHeight);
+            todayButton.SetBounds(inset + (int)Math.Round(2 * scale), Px(GridTop + monthRows * RowH + 13),
+                (int)Math.Round(66 * scale), buttonHeight);
+            previousMonth.Visible = nextMonth.Visible = todayButton.Visible = !agendaOnly;
+            upcoming.SetBounds(inset, top, width, upcoming.Height);
             upcoming.Visible = CalendarVisible;
             if (CalendarVisible) top += upcoming.Height;
-            agendaHeading.Visible = agendaList.Visible = AgendaExpanded;
+            agendaList.Visible = AgendaExpanded;
             if (AgendaExpanded)
             {
-                agendaHeading.SetBounds(inset, top, width, Px(28));
-                top += agendaHeading.Height;
-                int listHeight = Math.Max(Px(46), Math.Min(Px(210), wa.Height - top - Px(28)));
+                int listHeight = Math.Max(0, Math.Min(agendaContentHeight, Math.Min(Px(AgendaRow.EventHeight * 4 + 8), wa.Height - top - Px(32))));
                 agendaList.SetBounds(inset, top, width, listHeight);
-                top += listHeight + Px(8);
+                top += listHeight;
             }
-            ClientSize = new Size(Px(W), top);
+            ClientSize = new Size(Px(W), top + (CalendarVisible ? Px(8) : 0));
             int w = Width, h = Height, gap = (int)(12 * scale);
             int x = Math.Max(wa.Left + gap, Math.Min(anchor.X - w / 2, wa.Right - w - gap));
             int y = Math.Max(wa.Top + gap, Math.Min(anchor.Y - h / 2, wa.Bottom - h - gap));
@@ -847,6 +938,12 @@ namespace Khorshid
         }
 
         int Px(float value) { return (int)(value * scale); }
+
+        int MonthRows()
+        {
+            DateTime first = Persian.Cal.ToDateTime(viewYear, viewMonth, 1, 0, 0, 0, 0);
+            return (Persian.Col(first) + Persian.Cal.GetDaysInMonth(viewYear, viewMonth) + 6) / 7;
+        }
 
         void ToggleAgenda()
         {
@@ -860,6 +957,7 @@ namespace Khorshid
 
         void SetAgendaDay(DateTime day)
         {
+            if (AgendaDay != day) displayedStatus = null;
             AgendaDay = day;
             if (AgendaExpanded && AgendaDayChanged != null) AgendaDayChanged(day);
         }
@@ -872,6 +970,7 @@ namespace Khorshid
                 if (!visible)
                 {
                     AgendaExpanded = false;
+                    displayedAgenda = null;
                     while (agendaList.Controls.Count != 0) agendaList.Controls[0].Dispose();
                 }
                 LayoutAgenda();
@@ -881,33 +980,50 @@ namespace Khorshid
             displayedEvent = item;
             displayedStatus = status;
             displayedDay = today;
-            upcoming.UpdateRow(item, today, status, th, AgendaExpanded);
+            int oldHeight = upcoming.Height;
+            upcoming.UpdateRow(AgendaExpanded ? null : item, today, AgendaExpanded ? "" : status, th, AgendaExpanded,
+                AgendaExpanded ? "رویدادهای " + Persian.ShortDate(AgendaDay) : AgendaRow.NoEventsToday);
+            if (upcoming.Height != oldHeight) LayoutAgenda();
         }
 
         public void UpdateAgenda(List<CalendarEvent> events, string status)
         {
-            agendaHeading.ForeColor = th.Text;
-            agendaHeading.Text = "رویدادهای " + Persian.ShortDate(AgendaDay);
-            if (status.Length != 0 && events.Count != 0) agendaHeading.Text += " • " + status;
+            var today = DateTime.Today;
+            if (displayedAgenda != null && displayedAgendaDay == AgendaDay && displayedAgendaToday == today
+                && displayedAgendaStatus == status && displayedAgenda.SequenceEqual(events)) return;
+            displayedAgenda = events;
+            displayedAgendaDay = AgendaDay;
+            displayedAgendaToday = today;
+            displayedAgendaStatus = status;
             int scroll = -agendaList.AutoScrollPosition.Y;
+            var focusedRow = agendaList.Controls.OfType<AgendaRow>().FirstOrDefault(row => row.ContainsFocus);
+            string focusedEvent = focusedRow == null ? null : focusedRow.EventId;
+            bool showStatus = events.Count == 0 || status.Length != 0;
+            agendaContentHeight = events.Count * (int)Math.Round(AgendaRow.EventHeight * scale) + (showStatus ? Px(36) : 0);
+            LayoutAgenda();
             agendaList.SuspendLayout();
             while (agendaList.Controls.Count != 0) agendaList.Controls[0].Dispose();
-            int width = Math.Max(0, agendaList.Width - SystemInformation.VerticalScrollBarWidth - Px(4));
-            if (events.Count == 0)
+            int scrollbar = agendaContentHeight > agendaList.Height ? SystemInformation.VerticalScrollBarWidth : 0;
+            int width = Math.Max(0, agendaList.Width - scrollbar);
+            if (showStatus)
                 agendaList.Controls.Add(new Label {
-                    Text = status.Length == 0 ? "رویدادی برای این روز نیست" : status,
-                    Font = fAgenda, ForeColor = th.Muted, Height = Px(40), Width = width,
-                    TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.Yes
+                    Text = status.Length != 0 ? status : AgendaDay == today ? AgendaRow.NoEventsToday : "رویدادی برای این روز نیست",
+                    Font = fAgenda, ForeColor = th.Muted, Height = Px(36), Width = width, Margin = Padding.Empty,
+                    TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes, BackColor = th.Bg
                 });
-            else
-                foreach (var item in events)
-                {
-                    var row = new AgendaRow(scale, null) { Width = width, Margin = Padding.Empty };
-                    row.UpdateRow(item, AgendaDay, "", th, false);
-                    agendaList.Controls.Add(row);
-                }
+            foreach (var item in events)
+            {
+                var row = new AgendaRow(scale, null) { Width = width, Margin = Padding.Empty };
+                row.UpdateRow(item, AgendaDay, "", th, false);
+                agendaList.Controls.Add(row);
+            }
             agendaList.ResumeLayout();
             agendaList.AutoScrollPosition = new Point(0, scroll);
+            if (focusedEvent != null)
+            {
+                var matchingRow = agendaList.Controls.OfType<AgendaRow>().FirstOrDefault(row => row.EventId == focusedEvent);
+                (matchingRow ?? upcoming).SelectNextControl(null, true, true, true, false);
+            }
         }
 
         public void HidePopup()
@@ -925,6 +1041,7 @@ namespace Khorshid
             viewYear = m / 12;
             viewMonth = m % 12 + 1;
             hoverDay = -1;
+            LayoutAgenda();
             Invalidate();
         }
 
@@ -943,14 +1060,6 @@ namespace Khorshid
             Ui.Text(g, today.ToString("ddd, d MMMM yyyy", CultureInfo.InvariantCulture), fSub, th.Muted,
                 new RectangleF(Pad, 42, inner / 2 + 20, 20), Align.Left, false);
             using (var pen = new Pen(th.Line)) g.DrawLine(pen, Pad, 70, W - Pad, 70);
-
-            // Month navigation (RTL: the right arrow goes back, the left arrow goes forward)
-            nextRect = new RectangleF(Pad, 80, 34, 34);
-            prevRect = new RectangleF(W - Pad - 34, 80, 34, 34);
-            if (hoverButton == 1) Ui.FillRound(g, th.Hover, prevRect, 6);
-            if (hoverButton == 2) Ui.FillRound(g, th.Hover, nextRect, 6);
-            Chevron(g, prevRect, true);
-            Chevron(g, nextRect, false);
 
             DateTime first = Persian.Cal.ToDateTime(viewYear, viewMonth, 1, 0, 0, 0, 0);
             int days = Persian.Cal.GetDaysInMonth(viewYear, viewMonth);
@@ -998,7 +1107,7 @@ namespace Khorshid
             }
 
             // Footer: details of the hovered day (or today), plus a "today" button
-            float footTop = GridTop + 6 * RowH + 4;
+            float footTop = GridTop + MonthRows() * RowH + 4;
             using (var pen = new Pen(th.Line)) g.DrawLine(pen, Pad, footTop, W - Pad, footTop);
 
             int focusDay = hoverDay >= 0 ? hoverDay + 1
@@ -1015,17 +1124,6 @@ namespace Khorshid
                 else Ui.Text(g, fd.ToString("d MMMM yyyy", CultureInfo.InvariantCulture), fFoot, th.Muted, textRect, Align.Right, false);
             }
 
-            todayRect = new RectangleF(Pad, footTop + 10, 68, 30);
-            Ui.FillRound(g, hoverButton == 3 ? th.Hover : th.Bg, todayRect, 15);
-            using (var p = Ui.Round(todayRect, 15)) using (var pen = new Pen(th.Line)) g.DrawPath(pen, p);
-            Ui.Text(g, "امروز", fFoot, th.Text, todayRect, Align.Center, true);
-        }
-
-        void Chevron(Graphics g, RectangleF r, bool pointRight)
-        {
-            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, dx = pointRight ? 3.5f : -3.5f;
-            using (var pen = new Pen(th.Text, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-                g.DrawLines(pen, new[] { new PointF(cx - dx, cy - 7), new PointF(cx + dx, cy), new PointF(cx - dx, cy + 7) });
         }
 
         static string GregorianRange(DateTime a, DateTime b)
@@ -1046,12 +1144,10 @@ namespace Khorshid
             int day = -1;
             for (int i = 0; i < cells.Length; i++)
                 if (!cells[i].IsEmpty && cells[i].Contains(p)) { day = i; break; }
-            int button = prevRect.Contains(p) ? 1 : nextRect.Contains(p) ? 2 : todayRect.Contains(p) ? 3 : 0;
-            Cursor = button != 0 || (CalendarVisible && day >= 0) ? Cursors.Hand : Cursors.Default;
-            if (day != hoverDay || button != hoverButton)
+            Cursor = CalendarVisible && day >= 0 ? Cursors.Hand : Cursors.Default;
+            if (day != hoverDay)
             {
                 hoverDay = day;
-                hoverButton = button;
                 Invalidate();
             }
         }
@@ -1060,37 +1156,39 @@ namespace Khorshid
         {
             base.OnMouseLeave(e);
             hoverDay = -1;
-            hoverButton = 0;
             Invalidate();
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            if (agendaOnly || e.Button != MouseButtons.Left) return;
+            if (agendaOnly || !CalendarVisible || e.Button != MouseButtons.Left) return;
             PointF p = Logical(e.Location);
-            if (prevRect.Contains(p)) ShiftMonth(-1);
-            else if (nextRect.Contains(p)) ShiftMonth(1);
-            else if (todayRect.Contains(p)) { ResetToToday(); Invalidate(); }
-            else if (CalendarVisible)
+            for (int i = 0; i < cells.Length; i++)
             {
-                for (int i = 0; i < cells.Length; i++)
-                {
-                    if (!cells[i].Contains(p)) continue;
-                    AgendaExpanded = true;
-                    displayedStatus = null;
-                    LayoutAgenda();
-                    SetAgendaDay(Persian.Cal.ToDateTime(viewYear, viewMonth, i + 1, 0, 0, 0, 0));
-                    Invalidate();
-                    break;
-                }
+                if (!cells[i].Contains(p)) continue;
+                AgendaExpanded = true;
+                displayedStatus = null;
+                LayoutAgenda();
+                SetAgendaDay(Persian.Cal.ToDateTime(viewYear, viewMonth, i + 1, 0, 0, 0, 0));
+                Invalidate();
+                break;
             }
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            if (agendaOnly || (AgendaExpanded && agendaList.Bounds.Contains(PointToClient(Cursor.Position)))) return;
+            if (AgendaExpanded && agendaList.Bounds.Contains(PointToClient(Cursor.Position)))
+            {
+                if (agendaList.VerticalScroll.Visible)
+                {
+                    int scroll = -agendaList.AutoScrollPosition.Y;
+                    agendaList.AutoScrollPosition = new Point(0, Math.Max(0, scroll - e.Delta * Px(AgendaRow.EventHeight) / 120));
+                }
+                return;
+            }
+            if (agendaOnly) return;
             ShiftMonth(e.Delta > 0 ? -1 : 1);
         }
 
@@ -1104,10 +1202,22 @@ namespace Khorshid
             else if (e.KeyCode == Keys.Home) { ResetToToday(); Invalidate(); }
         }
 
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            if (!agendaOnly && (keyData == Keys.Left || keyData == Keys.Right))
+            {
+                ShiftMonth(keyData == Keys.Left ? 1 : -1);
+                return true;
+            }
+            return base.ProcessDialogKey(keyData);
+        }
+
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
-            if (disposing && fAgenda != null) fAgenda.Dispose();
+            if (!disposing) return;
+            fAgenda.Dispose();
+            fButton.Dispose();
         }
     }
 
@@ -1189,10 +1299,8 @@ namespace Khorshid
                 CalendarVisible = visible;
                 displayedStatus = null;
                 upcoming.Visible = visible;
-                ClientSize = new Size((int)(W * scale), (int)(H * scale) + (visible ? upcoming.Height : 0));
-                Rectangle work = Screen.FromControl(this).WorkingArea;
-                if (visible && Bottom > work.Bottom && Top >= work.Top)
-                    Top = Math.Max(work.Top, work.Bottom - Height);
+                if (!visible)
+                    ClientSize = new Size((int)(W * scale), (int)(H * scale));
             }
             DateTime today = DateTime.Today;
             if (!visible || (displayedEvent == item && displayedStatus == status && displayedDay == today)) return;
@@ -1200,6 +1308,10 @@ namespace Khorshid
             displayedStatus = status;
             displayedDay = today;
             upcoming.UpdateRow(item, today, status, th, false);
+            ClientSize = new Size((int)(W * scale), upcoming.Bottom + (int)(6 * scale));
+            Rectangle work = Screen.FromControl(this).WorkingArea;
+            if (Bottom > work.Bottom && Top >= work.Top)
+                Top = Math.Max(work.Top, work.Bottom - Height);
         }
 
         protected override CreateParams CreateParams

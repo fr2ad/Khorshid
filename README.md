@@ -22,7 +22,7 @@
 - **Month calendar, one click away.** Saturday-first weeks, Gregorian day numbers under every Persian date, Fridays and all official holidays (including the lunar religious ones) tinted red, the occasions of Iran's official calendar, and today's Hijri (lunar) date at the top.
 - **Desktop widget.** An optional card with the weekday, date and the day's occasion. It sits on the desktop behind your windows; drag it anywhere, pin it above other windows, or double-click it to open the calendar.
 - **Feels native.** Follows Windows light and dark mode, sharp on high-DPI screens, rounded corners on Windows 11, and RTL throughout.
-- **Google Calendar, if you connect it.** See the next event in the tray popup and desktop widget, expand either view to see today's agenda, join Google Meet, and get Windows notifications at event start.
+- **Google Calendar, if you connect it.** See today's remaining events in the tray popup and the next event starting within 30 minutes on the desktop widget. Expand either view to see today's agenda, join Google Meet, and get Windows notifications at event start.
 - **Local by default.** The Persian calendar works offline, and Khorshid has no telemetry.
 
 <table>
@@ -83,7 +83,7 @@ Or exit Khorshid from its tray menu and delete its folder and `Khorshid` Start M
 
 ## Google Calendar
 
-Right-click the tray icon and choose **اتصال به تقویم گوگل** (Connect Google Calendar), then grant read-only access in your browser. Open **رویدادها** (Events) on the popup or widget for today's agenda, or click a date in the month grid. Timed event reminders work while Khorshid is running and can be turned off in the tray menu. The same menu lets you refresh or disconnect. See the [privacy policy](docs/privacy.md).
+Right-click the tray icon and choose **اتصال به تقویم گوگل** (Connect Google Calendar), then grant read-only access in your browser. Khorshid opens today's agenda after sign-in and refreshes events every 30 minutes while running. Open **رویدادها** (Events) on the popup or widget to return to the agenda, or click a date in the month grid. The tray menu lets you refresh on demand, turn timed event reminders off, or disconnect. See the [privacy policy](docs/privacy.md).
 
 ## Holidays and Hijri dates
 
