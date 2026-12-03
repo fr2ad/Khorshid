@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light;
+  --surface: #f9f9f9;
+  --text: #1a1a1a;
+  --muted: #525252;
+  --line: #dedede;
+  --accent: #0067c0;
+  --on-accent: #fff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #202020;
+    --text: #f0f0f0;
+    --muted: #c0c0c0;
+    --line: #505050;
+    --accent: #4cc2ff;
+    --on-accent: #0a0a0a;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface); color: var(--text); line-height: 1.65; }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: .14em; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.frame { width: min(100% - 3rem, 66rem); margin-inline: auto; }
+.site-header, .site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1.5rem;
+  padding-block: 1.25rem;
+}
+.site-header { border-bottom: 1px solid var(--line); }
+.brand { display: inline-flex; align-items: center; gap: .7rem; font-weight: 650; color: var(--text); text-decoration: none; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem); align-items: center; gap: clamp(2rem, 7vw, 5rem); padding-block: 4rem; }
+h1, h2 { line-height: 1.15; letter-spacing: -.025em; }
+h1 { margin: 0 0 1.25rem; font-size: clamp(2.4rem, 6vw, 4.25rem); max-width: 13ch; }
+p { max-width: 65ch; }
+.persian { text-align: left; font-size: 1.2rem; color: var(--muted); }
+.button { display: inline-block; padding: .65rem 1.3rem; margin-top: .5rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; }
+.button:hover { text-decoration: underline; }
+.platform { margin: .55rem 0 0; color: var(--muted); }
+.calendar { display: block; width: min(100%, 22rem); height: auto; border: 1px solid var(--line); border-radius: 1rem; }
+.details { border-top: 1px solid var(--line); padding-block: 1.5rem 2.5rem; }
+.policy { padding-block: 3rem; }
+.policy h1 { max-width: none; font-size: clamp(2.25rem, 5vw, 3.5rem); }
+.policy h2 { margin-top: 2rem; }
+.site-footer { color: var(--muted); border-top: 1px solid var(--line); }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+@media (max-width: 45rem) {
+  .frame { width: calc(100% - 2rem); }
+  .hero { grid-template-columns: 1fr; gap: 2rem; padding-block: 2.5rem; }
+}
