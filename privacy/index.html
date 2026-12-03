@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="What data Khorshid accesses through Google Calendar, how it is used and stored, and how to remove it.">
+  <link rel="canonical" href="https://fr2ad.github.io/Khorshid/privacy/">
   <title>Privacy Policy | Khorshid</title>
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="stylesheet" href="../site.css">
@@ -12,14 +14,22 @@
     <a class="brand" href="../"><img src="../assets/logo.png" width="36" height="36" alt="">Khorshid</a>
   </header>
   <main class="policy frame">
-    <h1>Privacy policy</h1>
-    <p>Khorshid's Persian calendar runs locally. The app has no advertising, analytics, or telemetry.</p>
-    <h2>Optional Google Calendar access</h2>
-    <p>When you connect your Google account, Khorshid requests read-only access and fetches events from your primary calendar directly from Google. It uses event titles, dates, times, your invitation response, and meeting links to show your agenda, open Google Meet when you choose, and schedule reminders. Event details stay in memory while the app runs. Windows notifications may show event titles and follow your Windows notification settings.</p>
-    <h2>Storage and removal</h2>
-    <p>Khorshid stores your Google refresh token and a short-lived record used to avoid repeat reminders on your device. Windows protects these files for your user account. Disconnect from the tray menu to remove that data and clear events from memory. You can also remove Khorshid's access in your Google Account. <a href="https://myaccount.google.com/connections">Manage account connections</a>.</p>
-    <h2>Data sharing</h2>
-    <p>Khorshid does not send Google Calendar data to the developer or sell or share it for advertising. Khorshid's use of information from Google Workspace APIs adheres to Google's Workspace user data policy, including its Limited Use requirements. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy">Google Workspace user data policy</a>.</p>
+    <h1>Khorshid privacy policy</h1>
+    <p>This policy covers the Khorshid Windows app and its project website. The Persian calendar runs locally without a Google account. The app has no advertising, analytics, or telemetry.</p>
+    <h2>What Google data Khorshid accesses</h2>
+    <p>If you choose to connect Google Calendar, you grant permission on Google's consent screen. Khorshid requests the read-only scope <code>calendar.events.owned.readonly</code> and queries your primary calendar directly through the Google Calendar API.</p>
+    <ul>
+      <li><strong>Event details.</strong> Khorshid reads event identifiers, titles, start and end dates and times, and cancellation status.</li>
+      <li><strong>Invitation and meeting information.</strong> Khorshid checks your own response to omit declined events and reads the event's online meeting links to show a Google Meet button when available.</li>
+      <li><strong>Authorization tokens.</strong> Google issues access and refresh tokens so Khorshid can fetch events after you authorize it.</li>
+    </ul>
+    <h2>How Khorshid uses your data</h2>
+    <p>Khorshid uses these data to display your agenda in the tray popup and desktop widget, decide when to show timed event reminders, and open an existing Google Meet link in your browser when you click it. Khorshid does not create, edit, or delete Google Calendar events. Windows can display event titles in notifications according to your notification settings.</p>
+    <h2>Storage, retention, and deletion</h2>
+    <p>Event details and the access token are kept in memory while the app is running. Khorshid saves the refresh token on your device so it can reconnect after a restart. It also stores reminder timestamps and hashed event identifiers to prevent duplicate alerts. Windows protects these files for your user account. On a successful sync, Khorshid removes reminder records older than two days.</p>
+    <p>Choose <strong>Disconnect Google Calendar</strong> in the tray menu to clear event details from memory and remove the saved token and reminder records. To revoke the permission on Google's side, remove Khorshid in your Google Account. <a href="https://myaccount.google.com/connections">Manage account connections</a>.</p>
+    <h2>Sharing and Limited Use</h2>
+    <p>Khorshid communicates directly with Google for sign-in and calendar requests. It has no developer-operated server that receives your Google Calendar data. Khorshid does not sell or share Google Calendar data for advertising. Its use of information received from Google Workspace APIs adheres to the Google Workspace user data policy, including its Limited Use requirements. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy">Google Workspace user data policy</a>.</p>
     <h2>Website hosting</h2>
     <p>GitHub Pages hosts this website and logs visitors' IP addresses for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">GitHub Pages data collection</a>.</p>
     <h2>Contact</h2>
