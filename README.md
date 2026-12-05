@@ -112,7 +112,7 @@ cd Khorshid
 
 Khorshid uses the [Vazirmatn](https://github.com/rastikerdar/vazirmatn) font when it's installed and falls back to Segoe UI.
 
-Run `.\tests\run-calendar-tests.ps1` for the Google Calendar fixtures. Source builds require a Desktop OAuth client to connect. See [Google Calendar setup](packaging/README.md#google-calendar-setup).
+Run `.\tests\run-calendar-tests.ps1` for the Google Calendar fixtures. Builds without a bundled Desktop OAuth client require a local client file to connect. See [Google Calendar setup](packaging/README.md#google-calendar-setup).
 
 ## فارسی
 
