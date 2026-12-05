@@ -1,3 +1,16 @@
+@font-face {
+  font-family: "Vazir";
+  src: url("fonts/vazir.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200D, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("fonts/dm-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
 :root {
   color-scheme: light;
   --surface: #f9f9f9;
@@ -6,7 +19,7 @@
   --line: #dedede;
   --accent: #0067c0;
   --on-accent: #fff;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: "Vazir", "DM Sans", "Segoe UI", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
