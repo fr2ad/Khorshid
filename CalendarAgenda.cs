@@ -199,7 +199,7 @@ namespace Khorshid
         }
 
         public CalendarEvent NextToday(DateTimeOffset now) { return CalendarEvent.NextToday(rolling, now, zone); }
-        public CalendarEvent NextWithinHalfHour(DateTimeOffset now) { return CalendarEvent.NextWithinHalfHour(rolling, now); }
+        public CalendarEvent NextForWidget(DateTimeOffset now) { return CalendarEvent.NextForWidget(rolling, now); }
 
         public string CompactStatus
         {

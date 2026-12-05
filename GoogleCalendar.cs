@@ -73,10 +73,12 @@ namespace Khorshid
             return today.FirstOrDefault(e => !e.AllDay) ?? today.FirstOrDefault();
         }
 
-        public static CalendarEvent NextWithinHalfHour(IEnumerable<CalendarEvent> events, DateTimeOffset now)
+        public static CalendarEvent NextForWidget(IEnumerable<CalendarEvent> events, DateTimeOffset now)
         {
             DateTimeOffset limit = now.AddMinutes(30);
-            return events.Where(e => !e.AllDay && e.Start >= now && e.Start <= limit && e.End > now)
+            DateTimeOffset joinCutoff = now.AddMinutes(-10);
+            return events.Where(e => !e.AllDay && e.Start <= limit && e.End > now &&
+                (e.Start >= now || (e.MeetUrl != null && e.Start > joinCutoff)))
                 .OrderBy(e => e.Start).FirstOrDefault();
         }
 

@@ -658,7 +658,7 @@ namespace Khorshid
             var now = DateTimeOffset.UtcNow;
             string status = calendar.CompactStatus;
             popup.UpdateCalendarRow(calendar.ShowAgenda, calendar.NextToday(now), status);
-            widget.UpdateCalendarRow(calendar.ShowAgenda, calendar.NextWithinHalfHour(now), status);
+            widget.UpdateCalendarRow(calendar.ShowAgenda, calendar.NextForWidget(now), status);
             if (popup.AgendaExpanded)
             {
                 string dayStatus;

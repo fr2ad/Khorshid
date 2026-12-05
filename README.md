@@ -22,7 +22,7 @@
 - **Month calendar, one click away.** Saturday-first weeks, Gregorian day numbers under every Persian date, Fridays and all official holidays (including the lunar religious ones) tinted red, the occasions of Iran's official calendar, and today's Hijri (lunar) date at the top.
 - **Desktop widget.** An optional card with the weekday, date and the day's occasion. It sits on the desktop behind your windows; drag it anywhere, pin it above other windows, or double-click it to open the calendar.
 - **Feels native.** Follows Windows light and dark mode, sharp on high-DPI screens, rounded corners on Windows 11, and RTL throughout.
-- **Google Calendar, if you connect it.** See today's remaining events in the tray popup and the next event starting within 30 minutes on the desktop widget. Expand either view to see today's agenda, join Google Meet, and get Windows notifications at event start.
+- **Google Calendar, if you connect it.** See today's remaining events in the tray popup and the next event starting within 30 minutes on the desktop widget. The widget keeps the Meet button for up to 10 minutes after the meeting starts. Expand either view to see today's agenda and get Windows notifications at event start.
 - **Local by default.** The Persian calendar works offline, and Khorshid has no telemetry.
 
 <table>

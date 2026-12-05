@@ -62,10 +62,23 @@ static class CalendarTests
         Check(CalendarEvent.ForAgenda(new[] { first, repeat }, day.AddDays(-1), first.End, iran).Count == 1,
             "A selected past date retains its event history");
         var near = new CalendarEvent { Id = "near", Start = first.End.AddMinutes(30), End = first.End.AddMinutes(45) };
-        Check(CalendarEvent.NextWithinHalfHour(new[] { first, repeat, near }, first.End) == near,
+        Check(CalendarEvent.NextForWidget(new[] { first, repeat, near }, first.End) == near,
             "The widget includes an event starting exactly 30 minutes from now");
-        Check(CalendarEvent.NextWithinHalfHour(new[] { first, repeat, near }, first.End.AddSeconds(-1)) == null,
-            "The widget excludes events already in progress or beyond the next 30 minutes");
+        Check(CalendarEvent.NextForWidget(new[] { first, repeat, near }, first.End.AddSeconds(-1)) == null,
+            "The widget excludes meetings outside the join window and events beyond the next 30 minutes");
+        var afterStart = first.Start.AddMinutes(9);
+        var upcoming = new CalendarEvent { Start = afterStart.AddMinutes(2), End = afterStart.AddMinutes(30) };
+        Check(CalendarEvent.NextForWidget(new[] { upcoming, first }, afterStart) == first,
+            "Keep the started Meet available ahead of a later event");
+        Check(CalendarEvent.NextForWidget(new[] { first }, first.Start.AddMinutes(10)) == null,
+            "Hide the started Meet when the ten-minute join window ends");
+        Check(CalendarEvent.NextForWidget(new[] { first }, first.Start.AddSeconds(1)) == first,
+            "Do not drop the Meet immediately after it starts");
+        var shortMeet = new CalendarEvent { Start = first.Start, End = first.Start.AddMinutes(5), MeetUrl = first.MeetUrl };
+        Check(CalendarEvent.NextForWidget(new[] { shortMeet }, shortMeet.End) == null,
+            "Do not show a Meet that ended within the join window");
+        Check(CalendarEvent.NextForWidget(new[] { upcoming }, upcoming.Start.AddMinutes(1)) == null,
+            "A started event without a Meet link does not use the join window");
         Check(first.ReminderDue(first.Start, false, notified), "Notify at the start");
         notified.Add(first.ReminderKey);
         Check(!first.ReminderDue(first.Start.AddSeconds(1), false, notified), "Deduplicate a reminder");
