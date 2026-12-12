@@ -262,13 +262,21 @@ namespace Khorshid
         void RaiseChanged() { if (Changed != null) Changed(); }
     }
 
+    sealed class AgendaLabel : Label
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            Ui.Text(e.Graphics, Text, Font, ForeColor, ClientRectangle, Align.Right, RightToLeft == RightToLeft.Yes);
+        }
+    }
+
     sealed class AgendaRow : Panel
     {
         public const string NoEventsToday = "برای امروز رویدادی وجود ندارد";
         public const int EventHeight = 56;
-        readonly Label title = new Label { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.No };
-        // WinForms mirrors text alignment on controls with right-to-left reading order.
-        readonly Label time = new Label { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes };
+        readonly Label title = new AgendaLabel { AutoEllipsis = true, UseCompatibleTextRendering = true };
+        readonly Label time = new AgendaLabel { RightToLeft = RightToLeft.Yes };
         readonly PillButton join, expand;
         readonly float scale;
         readonly bool expandable;
@@ -304,7 +312,6 @@ namespace Khorshid
             char firstLetter = title.Text.FirstOrDefault(char.IsLetter);
             bool rtl = firstLetter >= '\u0590' && firstLetter <= '\u08ff';
             title.RightToLeft = rtl ? RightToLeft.Yes : RightToLeft.No;
-            title.TextAlign = rtl ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
             title.AccessibleName = title.Text;
             meetUrl = link;
             join.Visible = link != null;

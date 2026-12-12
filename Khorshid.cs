@@ -790,9 +790,10 @@ namespace Khorshid
             }
             g.SmoothingMode = previousSmoothing;
             if (chevron == 0)
-                TextRenderer.DrawText(g, Text, Font, ClientRectangle, text,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-                    TextFormatFlags.RightToLeft | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            {
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                Ui.Text(g, Text, Font, text, bounds, Align.Center, true);
+            }
         }
     }
 
@@ -1006,10 +1007,10 @@ namespace Khorshid
             int scrollbar = agendaContentHeight > agendaList.Height ? SystemInformation.VerticalScrollBarWidth : 0;
             int width = Math.Max(0, agendaList.Width - scrollbar);
             if (showStatus)
-                agendaList.Controls.Add(new Label {
+                agendaList.Controls.Add(new AgendaLabel {
                     Text = status.Length != 0 ? status : AgendaDay == today ? AgendaRow.NoEventsToday : "رویدادی برای این روز نیست",
                     Font = fAgenda, ForeColor = th.Muted, Height = Px(36), Width = width, Margin = Padding.Empty,
-                    TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes, BackColor = th.Bg
+                    RightToLeft = RightToLeft.Yes, BackColor = th.Bg
                 });
             foreach (var item in events)
             {
